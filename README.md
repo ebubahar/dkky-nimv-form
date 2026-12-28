@@ -2,7 +2,7 @@
 
 Verileri bölüm bölüm alan, skorları hesaplayan ve Google Sheets'e yazan Streamlit uygulaması.
 
-> **Gerçek hasta girmeden önce:** Streamlit Community Cloud uygulamaları ABD'de çalıştırır, veriler de Google sunucularında durur. Sağlık verisi yurt dışına çıkacağı için etik kurul başvurunuzda bunu yazın ve hastanenizin KVKK biriminden yazılı onay alın. O zamana kadar yalnız uydurma hastayla deneyin.
+> **Gerçek hasta girmeden önce:** Streamlit Community Cloud uygulamaları ABD'de çalıştırır, veriler de Google sunucularında durur. Sağlık verisi yurt dışına çıkacağı için etik kurul başvurunuzda bunu ve TC numarasının tabloda açık tutulduğunu yazın ve hastanenizin KVKK biriminden yazılı onay alın. O zamana kadar yalnız uydurma hastayla deneyin.
 
 ## Kurulum
 
@@ -54,7 +54,7 @@ JSON dosyası bir anahtardır. GitHub'a yüklemeyin, e-postayla veya sohbetle g�
 
 ## Kullanım
 - Sayfa değiştirince veya **Kaydet** deyince yazılır. Kaydetmeden sekmeyi kapatırsanız o sayfadaki son değişiklikler kaybolur.
-- **TC tabloya yazılmaz.** Yerine geri çevrilemeyen bir anahtar ve çalışma numarası (DKKY-001) yazılır. 30. gün araması için TC–çalışma no eşleşmesini hastanede, kilitli bir listede tutun.
+- **TC tabloda açık olarak görünür** (`Veri` sekmesi, `kimlik_no` sütunu). Tabloyu yalnız çalışma ekibiyle paylaşın, "bağlantıya sahip herkes" seçeneğini açmayın. Analiz veya istatistikçi için indirdiğiniz kopyada `kimlik_no` ve `hasta_anahtar` sütunlarını silin.
 - Seçim, tarih-saat ve sayı alanları boş bırakılabilir; eksikler `eksik` sütununda listelenir.
 - Verileri doğrudan tabloda düzeltmeyin: skorlar o hasta uygulamadan yeniden kaydedilene kadar güncellenmez.
 - Skorların tedavi eden ekibe görünmemesi için Secrets'ta `skorlari_goster = false` yapın.

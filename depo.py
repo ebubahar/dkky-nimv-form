@@ -14,7 +14,7 @@ from alanlar import BOLUMLER, HESAPLANAN
 from hesap import hesapla
 
 TZ = ZoneInfo("Europe/Istanbul")
-SISTEM = [("calisma_no", "Çalışma no"), ("hasta_anahtar", "Hasta anahtarı (şifreli kimlik)"), ("son_bolum", "Son açılan bölüm"),
+SISTEM = [("calisma_no", "Çalışma no"), ("kimlik_no", "T.C. kimlik no / protokol no"), ("hasta_anahtar", "Hasta anahtarı (şifreli kimlik)"), ("son_bolum", "Son açılan bölüm"),
           ("ilk_kayit", "İlk kayıt"), ("son_kayit", "Son kayıt"), ("son_kaydeden", "Son kaydeden")]
 ALAN = {a[0]: a for _, alanlar in BOLUMLER for a in alanlar}
 SUTUNLAR = [k for k, _ in SISTEM] + list(ALAN) + [k for k, _ in HESAPLANAN]
@@ -34,7 +34,7 @@ def tc_gecerli(no):
 
 
 def anahtar(tur, no, gizli):
-    """Kimlik numarasını geri çevrilemeyen bir anahtara dönüştürür. Numaranın kendisi hiçbir yere yazılmaz."""
+    """Hastayı bulmak için kimlik numarasından üretilen anahtar."""
     return hmac.new(gizli.encode(), f"{tur}:{no.strip().upper()}".encode(), hashlib.sha256).hexdigest()
 
 
@@ -113,7 +113,7 @@ class Depo:
                 return {k: s.get(k, "") for k, _ in SISTEM}, {k: _oku(k, s.get(k)) for k in ALAN}
         return None
 
-    def yeni(self, hasta_anahtar, kullanici):
+    def yeni(self, hasta_anahtar, kimlik_no, kullanici):
         with self.kilit:
             bas, satirlar = self._tablo()
             if any(s.get("hasta_anahtar") == hasta_anahtar for s in satirlar):
@@ -121,11 +121,20 @@ class Depo:
             nolar = [int(m.group(1)) for s in satirlar if (m := re.fullmatch(r"DKKY-(\d+)", str(s.get("calisma_no"))))]
             no = f"DKKY-{max(nolar, default=0) + 1:03d}"
             z = _yaz(simdi())
-            s = {"calisma_no": no, "hasta_anahtar": hasta_anahtar, "ilk_kayit": z, "son_kayit": z, "son_kaydeden": kullanici,
+            s = {"calisma_no": no, "kimlik_no": kimlik_no, "hasta_anahtar": hasta_anahtar, "ilk_kayit": z, "son_kayit": z, "son_kaydeden": kullanici,
                  "son_bolum": BOLUMLER[0][0]}
             self._satir_yaz(len(satirlar) + 2, [s.get(k, "") for k in bas])
             self._gunluk(kullanici, no, "yeni hasta", "")
         return no
+
+    def kimlik_ekle(self, hasta_anahtar, kimlik_no):
+        """Kimlik sütunu eklenmeden önce açılmış hastanın numarasını tamamlar."""
+        with self.kilit:
+            bas, satirlar = self._tablo()
+            for i, s in enumerate(satirlar):
+                if s.get("hasta_anahtar") == hasta_anahtar:
+                    s["kimlik_no"] = kimlik_no
+                    self._satir_yaz(i + 2, [s.get(k, "") for k in bas])
 
     def kaydet(self, hasta_anahtar, degisen, bolum, kullanici):
         """Yalnız değişen alanları günceller, skorları yeniden hesaplar. Güncel form verisini döner."""

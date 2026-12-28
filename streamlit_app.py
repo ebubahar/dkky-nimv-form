@@ -82,7 +82,7 @@ def hasta_yukle(sistem, veri):
 
 
 def hasta_kapat():
-    for k in [k for k in S if k.startswith("w_")] + ["hasta", "kayitli", "taslak", "bolum", "yarim", "yeni_anahtar"]:
+    for k in [k for k in S if k.startswith("w_")] + ["hasta", "kayitli", "taslak", "bolum", "yarim", "yeni_anahtar", "yeni_no"]:
         S.pop(k, None)
 
 
@@ -147,7 +147,7 @@ def hasta_sec():
     tur = st.radio("Kimlik türü", ["T.C. kimlik no", "Diğer (pasaport / protokol no)"], horizontal=True)
     tc = tur.startswith("T.C.")
     with st.form("ara"):
-        no = st.text_input("Kimlik numarası", max_chars=11 if tc else 30, autocomplete="off").strip()
+        no = st.text_input("Kimlik numarası", max_chars=11 if tc else 30, autocomplete="off").strip().upper()
         ara = st.form_submit_button("Hastayı aç", type="primary")
     if ara:
         S.pop("yeni_anahtar", None)
@@ -158,13 +158,15 @@ def hasta_sec():
         else:
             a = anahtar("TC" if tc else "DIGER", no, ayar("kimlik_sifresi"))
             if h := depo().ac("hasta_anahtar", a):
+                if not h[0]["kimlik_no"]:
+                    depo().kimlik_ekle(a, no)
                 hasta_yukle(*h)
                 st.rerun()
-            S.yeni_anahtar = a
+            S.yeni_anahtar, S.yeni_no = a, no
     if S.get("yeni_anahtar"):
         st.warning("Bu numarayla kayıtlı hasta yok.")
         if st.button("Yeni hasta kaydı oluştur"):
-            depo().yeni(S.yeni_anahtar, S.kullanici)
+            depo().yeni(S.yeni_anahtar, S.yeni_no, S.kullanici)
             hasta_yukle(*depo().ac("hasta_anahtar", S.yeni_anahtar))
             st.rerun()
 
