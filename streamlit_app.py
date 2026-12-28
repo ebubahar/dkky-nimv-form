@@ -6,7 +6,7 @@ import time
 import streamlit as st
 
 from alanlar import BOLUMLER
-from depo import ALAN, Depo, anahtar, simdi, tc_gecerli
+from depo import Depo, anahtar, hata_acikla, servis_bilgisi, simdi, tablo_kimligi, tc_gecerli
 from hesap import hesapla
 
 st.set_page_config(page_title="DKKY – NIMV veri formu", page_icon="🫀", layout="centered")
@@ -34,12 +34,17 @@ def ayar(ad):
         return None
 
 
+def sifresiz():
+    """Şifre ekranı yalnız Secrets'ta açıkça istenirse kalkar; uygulama Streamlit'te 'Only specific people' olmalıdır."""
+    return ayar("sifresiz_giris") is True
+
+
 def ayarlari_denetle():
-    eksik = [a for a in ("tablo_id", "kimlik_sifresi", "servis_hesabi", "kullanicilar") if not ayar(a)]
+    eksik = [a for a in ("tablo_id", "kimlik_sifresi", "servis_hesabi") + (() if sifresiz() else ("kullanicilar",)) if not ayar(a)]
     if eksik:
         st.error("Uygulama ayarları eksik: " + ", ".join(eksik) + ". README'deki 'Secrets' adımını tamamlayın.")
         st.stop()
-    if len(ayar("kimlik_sifresi")) < 32 or "DEGISTIR" in ayar("kimlik_sifresi") or any("DEGISTIR" in str(p) for p in ayar("kullanicilar").values()):
+    if len(ayar("kimlik_sifresi")) < 32 or "DEGISTIR" in ayar("kimlik_sifresi") or (not sifresiz() and any("DEGISTIR" in str(p) for p in ayar("kullanicilar").values())):
         st.error("Secrets içindeki örnek şifreler değiştirilmemiş. 'kimlik_sifresi' en az 32 karakter olmalı.")
         st.stop()
 
@@ -47,6 +52,30 @@ def ayarlari_denetle():
 @st.cache_resource(show_spinner="Google Sheets'e bağlanılıyor…")
 def depo():
     return Depo(ayar("servis_hesabi"), ayar("tablo_id"))
+
+
+def acikla(e):
+    try:
+        eposta = servis_bilgisi(ayar("servis_hesabi")).get("client_email", "")
+    except Exception:
+        eposta = ""
+    return hata_acikla(e, eposta)
+
+
+def baglanti_testi():
+    try:
+        depo.clear()
+        d = depo()
+        d.sina()
+        n = len(d.hastalar())
+    except Exception as e:
+        ne, ham = acikla(e)
+        st.error("Tabloya yazılamadı. " + ne)
+        st.code(ham, wrap_lines=True)
+    else:
+        st.success(f"Tabloya yazıldı ve geri okundu. 'Veri' sekmesinde {n} hasta var.")
+        st.link_button("Yazılan tabloyu aç", f"https://docs.google.com/spreadsheets/d/{tablo_kimligi(ayar('tablo_id'))}/edit#gid={d.veri.id}")
+        st.caption("Hastalar tablonun altındaki 'Veri' sekmesindedir; ilk açılan 'Sayfa1' boş kalır.")
 
 
 @st.cache_resource
@@ -119,7 +148,7 @@ def kaydet(bolum=None):
             S.taslak = dict(S.kayitli)
             S.mesaj = ("success", f"Kaydedildi ({len(d)} alan, {simdi():%H:%M}).")
     except Exception as e:  # ağ, kota, yetki
-        S.mesaj = ("error", f"Kaydedilemedi; veriler ekranda duruyor. Bir dakika sonra yeniden deneyin. ({type(e).__name__})")
+        S.mesaj = ("error", "KAYDEDİLEMEDİ, veriler yalnız ekranda duruyor. " + "\n\nAyrıntı: ".join(acikla(e)))
         return False
     return True
 
@@ -293,6 +322,8 @@ if "kullanici" in S and time.time() - S.son_islem > OTURUM_DK * 60:
         kaydet()
     S.clear()
     st.info("Uzun süre işlem yapılmadığı için oturum kapandı.")
+if "kullanici" not in S and sifresiz():
+    S.kullanici = "ekip"
 if "kullanici" not in S:
     giris()
     st.stop()
@@ -305,10 +336,14 @@ try:
 except Exception as e:
     if type(e).__module__.startswith("streamlit"):
         raise
-    st.error(f"Google Sheets'e ulaşılamadı ya da beklenmeyen bir hata oldu ({type(e).__name__}). Tablo paylaşımını ve Secrets ayarlarını kontrol edin.")
-    print("HATA", type(e).__name__, str(e)[:300])
+    ne, ham = acikla(e)
+    st.error(ne)
+    st.code(ham, wrap_lines=True)
 with st.sidebar:
     st.caption(f"Kullanıcı: {S.get('kullanici', '')}")
-    if "hasta" not in S and st.button("Çıkış"):
+    test = "hasta" not in S and st.button("Google tablosu bağlantı testi")
+    if "hasta" not in S and not sifresiz() and st.button("Çıkış"):
         S.clear()
         st.rerun()
+if test:
+    baglanti_testi()

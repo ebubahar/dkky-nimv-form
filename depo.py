@@ -62,10 +62,50 @@ def _oku(kod, v):
         return None
 
 
+def hata_acikla(e, eposta=""):
+    """Bağlantı veya yazma hatasını kullanıcının yapacağı işe çevirir."""
+    zincir, x = [], e
+    while x is not None and len(zincir) < 5:
+        zincir.append(x)
+        x = x.__cause__ or x.__context__
+    ham = " | ".join(f"{type(x).__name__}: {x}" for x in zincir)
+    kucuk = ham.lower()
+    paylas = f"Google tablosunda Paylaş deyip şu adresi Düzenleyici yapın: {eposta or 'JSON dosyasındaki client_email'}"
+    if "jsondecodeerror" in kucuk or "malformederror" in kucuk or "pem" in kucuk:
+        ne = "Secrets'taki servis_hesabi eksik veya bozuk. JSON dosyasının tamamını, { ile } dahil, üç tek tırnağın arasına yeniden yapıştırın."
+    elif "not supported for this document" in kucuk:
+        ne = "Bağlanan dosya Google E-Tablo değil, Drive'a yüklenmiş bir Excel dosyası. sheets.google.com'da boş bir tablo açın, onu paylaşın ve tablo_id'yi onunkiyle değiştirin."
+    elif "has not been used" in kucuk or "is disabled" in kucuk or "service_disabled" in kucuk:
+        ne = "Google Sheets API açık değil. Google Cloud'da servis hesabının bulunduğu projede Google Sheets API için Enable deyin, 5 dakika bekleyin."
+    elif "invalid_grant" in kucuk:
+        ne = "Google anahtarı kabul etmedi. Servis hesabında yeni bir JSON anahtarı oluşturup Secrets'a onu yapıştırın."
+    elif "spreadsheetnotfound" in kucuk or "404" in kucuk:
+        ne = "Tablo bulunamadı: tablo_id yanlış. Tablo adresinde /d/ ile /edit arasındaki kodu Secrets'a yazın."
+    elif "protected" in kucuk:
+        ne = "Tabloda korumalı alan var. Korumayı kaldırın."
+    elif "permissionerror" in kucuk or "403" in kucuk or "permission" in kucuk:
+        ne = "Uygulamanın tabloya yazma izni yok. " + paylas
+    elif "429" in kucuk or "quota" in kucuk:
+        ne = "Kısa sürede çok istek gönderildi. 1 dakika bekleyip yeniden deneyin."
+    else:
+        ne = "Beklenmeyen hata. Aşağıdaki ayrıntıyı bildirin."
+    return ne, ham[:600]
+
+
+def servis_bilgisi(deger):
+    # strict=False: JSON çift tırnaklı TOML metnine yapıştırıldıysa oluşan gerçek satır sonlarını da kabul eder
+    return json.loads(deger, strict=False) if isinstance(deger, str) else dict(deger)
+
+
+def tablo_kimligi(deger):
+    """Kimlik yerine tablo adresinin tamamı yazıldıysa kimliği ayıklar."""
+    m = re.search(r"/d/([A-Za-z0-9_-]+)", deger)
+    return m.group(1) if m else deger.strip()
+
+
 class Depo:
     def __init__(self, servis_json, tablo_id):
-        bilgi = json.loads(servis_json) if isinstance(servis_json, str) else dict(servis_json)
-        self.kitap = gspread.service_account_from_dict(bilgi).open_by_key(tablo_id)
+        self.kitap = gspread.service_account_from_dict(servis_bilgisi(servis_json)).open_by_key(tablo_kimligi(tablo_id))
         self.kilit = threading.Lock()
         self.veri = self._sekme("Veri", len(SUTUNLAR) + 5)
         self.gunluk = self._sekme("Günlük", 5)
@@ -97,6 +137,13 @@ class Depo:
                     satir.append([k, e, ad, ", ".join(f"{a}={b}" for a, b in sec.items()) if sec else "" if lo is None else f"{lo}–{hi}"])
             satir += [[k, e, "Hesaplanan", ""] for k, e in HESAPLANAN]
             self.kitap.add_worksheet(title="Sözlük", rows=len(satir) + 10, cols=4).update(satir, "A1", value_input_option=ValueInputOption.raw)
+
+    def sina(self):
+        """Günlük sekmesine bir satır yazıp geri okur."""
+        damga = dt.datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S.%f")
+        self.gunluk.append_row([damga, "", "", "bağlantı testi", ""], value_input_option=ValueInputOption.raw)
+        if damga not in self.gunluk.col_values(1):
+            raise RuntimeError("Yazılan satır tabloda geri okunamadı.")
 
     def _tablo(self):
         t = self.veri.get_all_values(value_render_option=ValueRenderOption.unformatted)

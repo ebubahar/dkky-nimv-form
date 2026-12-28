@@ -38,13 +38,15 @@ JSON dosyası bir anahtardır. GitHub'a yüklemeyin, e-postayla veya sohbetle g�
    - `tablo_id`: 1. adımdaki kod
    - `kimlik_sifresi`: en az 32 rastgele karakter
    - `servis_hesabi`: `{ }` yerine JSON dosyasının tamamı (üç tırnaklar kalmalı)
-   - `kullanicilar`: her kişi için ad ve şifre
+   - `sifresiz_giris`: `true` ise uygulama doğrudan TC ekranıyla açılır, `[kullanicilar]` bölümüne dokunmanız gerekmez
 5. **Save**, ardından **Deploy**. İlk açılış birkaç dakika sürebilir.
 
 `kimlik_sifresi` değerini güvenli bir yerde saklayın. Kaybolur veya değişirse kayıtlı hastalar TC ile bulunamaz (çalışma numarasıyla yine açılır).
 
 ### 5. Tuğçe'ye erişim
-Özel depodan kurulan uygulama yalnız size açıktır. Uygulamada **Share** deyip e-postasını ekleyin; kendi kullanıcı adı ve şifresiyle girer.
+Özel depodan kurulan uygulama yalnız size açıktır. Uygulamada **Share** deyip e-postasını ekleyin; kendi e-postasıyla girer.
+
+**Settings > Sharing** bölümünde **Only specific people can view this app** seçili kalmalı. Şifresiz girişte hasta verilerini koruyan tek şey budur; uygulamayı herkese açarsanız önce `sifresiz_giris = false` yapıp ad ve şifre tanımlayın.
 
 ### 6. Deneme
 1. Girin, deneme TC'si olarak `10000000146` yazın, yeni hasta oluşturun.
@@ -60,13 +62,10 @@ JSON dosyası bir anahtardır. GitHub'a yüklemeyin, e-postayla veya sohbetle g�
 - Skorların tedavi eden ekibe görünmemesi için Secrets'ta `skorlari_goster = false` yapın.
 - Analiz için: tabloda **Dosya > İndir > Excel**. Sütun açıklamaları `Sözlük` sekmesindedir.
 
-## Hata olursa
-| Mesaj | Çözüm |
-|---|---|
-| SpreadsheetNotFound, PermissionError | Tablo `client_email` adresiyle paylaşılmamış ya da `tablo_id` yanlış |
-| APIError | Sheets API açık değil ya da kısa sürede çok istek var; 1 dakika bekleyin |
-| JSONDecodeError, MalformedError | JSON eksik yapıştırılmış |
-| Uygulama ayarları eksik | Secrets'ta satır eksik; `[kullanicilar]` en sonda olmalı |
+## Veri tabloya gitmiyorsa
+Hasta seçimi ekranında, soldaki **Google tablosu bağlantı testi** düğmesine basın. Test tabloya bir satır yazıp geri okur, olmazsa nedenini ve çözümünü yazar.
+
+Test başarılıysa tablonun altındaki **Veri** sekmesine bakın; ilk açılan `Sayfa1` boş kalır. Veriler yalnız **Kaydet**'e basınca veya bölüm değiştirince gider.
 
 ## Dosyalar
 `streamlit_app.py` ekranlar · `alanlar.py` sorular ve sınırlar · `hesap.py` skorlar · `depo.py` Google Sheets kaydı
